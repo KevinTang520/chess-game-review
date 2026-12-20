@@ -103,3 +103,9 @@ py -m venv .venv
 ```
 
 启动后访问 <http://127.0.0.1:8000/>。批量复盘入口位于 **个人数据中心 → 批量拉取并自动复盘**。若需要 AI 教练，请在该电脑的「设置」页配置模型及 API 密钥。历史复盘和 AI 设置保存在该电脑的本地数据库，训练答题进度保存在浏览器。
+
+### Windows 安装包
+
+从 [Releases](https://github.com/KevinTang520/chess-game-review/releases/latest) 下载 **ChessGameReview-Windows-x64-Setup.exe**。在 Windows 10/11 x64 上双击安装，然后通过开始菜单或桌面快捷方式启动。安装包已内置 Python 运行时、依赖和 Stockfish。保持启动窗口打开即可在浏览器中使用。
+
+安装版将历史和设置保存在 `%LOCALAPPDATA%\ChessGameReview\data`。使用 AI 教练时，请在应用内单独配置 API 密钥。

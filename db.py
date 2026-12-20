@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import sqlite3
 import threading
 from contextlib import closing, contextmanager
@@ -19,7 +20,7 @@ from pathlib import Path
 from typing import Any, Optional
 
 BASE_DIR = Path(__file__).resolve().parent
-DEFAULT_DB_PATH = BASE_DIR / "data" / "reviews.db"
+DEFAULT_DB_PATH = Path(os.environ.get("CHESS_REVIEW_DATA_DIR") or BASE_DIR / "data") / "reviews.db"
 
 PHASE_ZH_MAP = {
     "opening": "开局",
