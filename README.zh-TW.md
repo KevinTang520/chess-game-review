@@ -6,7 +6,7 @@
 
 ## Windows 安裝程式
 
-1. 從 [Releases](https://github.com/KevinTang520/chess-game-review/releases/latest) 下載 **ChessGameReview-Windows-x64-Setup.exe**。
+1. 從 [Releases](https://github.com/KevinTang520/chess-game-review/releases/latest) 下載 **ChessGameReview-Setup-Windows-x64.exe**。
 2. 在 Windows 10 或 11（x64）上執行安裝程式。
 3. 從開始功能表或桌面開啟 **Chess Game Review**。在瀏覽器使用複盤工具時，請保持啟動視窗開啟。
 

@@ -20,7 +20,7 @@ Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
 DisableProgramGroupPage=yes
-OutputBaseFilename=ChessGameReview-Windows-x64-Setup
+OutputBaseFilename=ChessGameReview-Setup-Windows-x64
 
 [Tasks]
 Name: "desktopicon"; Description: "Create a desktop shortcut"

@@ -6,7 +6,7 @@ Review chess games locally with Stockfish. Import public games from Chess.com or
 
 ## Windows installer
 
-1. Download **ChessGameReview-Windows-x64-Setup.exe** from [Releases](https://github.com/KevinTang520/chess-game-review/releases/latest).
+1. Download **ChessGameReview-Setup-Windows-x64.exe** from [Releases](https://github.com/KevinTang520/chess-game-review/releases/latest).
 2. Run the installer on Windows 10 or 11 (x64).
 3. Open **Chess Game Review** from the Start menu or desktop. Keep its launcher window open while using the review page in your browser.
 
