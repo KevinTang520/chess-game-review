@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Literal, Optional
 from urllib.parse import urlparse
 
 from dotenv import load_dotenv
@@ -17,6 +17,35 @@ from openai import AsyncOpenAI
 
 BASE_DIR = Path(__file__).resolve().parent
 load_dotenv(BASE_DIR / ".env")
+
+CoachLocale = Literal["zh-CN", "zh-TW", "en"]
+COACH_LANGUAGES = {
+    "zh-CN": "Simplified Chinese (zh-CN), using simplified characters",
+    "zh-TW": "Traditional Chinese (zh-TW), using traditional characters and natural Taiwanese terminology",
+    "en": "English",
+}
+
+
+def coach_system_message(instructions: str, locale: CoachLocale) -> dict[str, str]:
+    return {
+        "role": "system",
+        "content": (
+            f"Write the entire response in {COACH_LANGUAGES[locale]}. "
+            "This applies to headings and explanations, even when the question or reference data uses another language. "
+            "Keep player names, chess notation, and quoted moves as written.\n\n"
+            + instructions
+        ),
+    }
+
+
+def coach_answer(completion, locale: CoachLocale) -> str:
+    answer = (completion.choices[0].message.content or "").strip()
+    return answer or {
+        "zh-CN": "教练没有返回内容，请检查模型设置。",
+        "zh-TW": "教練未傳回內容，請檢查模型設定。",
+        "en": "The coach returned no text. Check the model settings.",
+    }[locale]
+
 
 SYSTEM_PROMPT_EXPLAIN = """你是一位经验丰富、温和客观、表达通俗自然的国际象棋私人教练。
 你正在协助棋手复盘单步棋。请注意以下铁律（防幻觉最高准则）：
@@ -31,14 +60,14 @@ SYSTEM_PROMPT_EXPLAIN = """你是一位经验丰富、温和客观、表达通�
 
 SYSTEM_PROMPT_SUMMARY = """你是一位专业且有温度的国际象棋复盘教练。
 下面给你提供本局棋的双方准确度概览，以及由 Stockfish 筛选出的【本局最关键的最多 3 个转折/失误点】结构化数据。
-请生成一份简明扼要的中文复盘总结（约 220~380 字），包含：
+请生成一份简明扼要的复盘总结（约 220~380 字），包含：
 1. 本局整体发挥简评（结合双方准确度与对局走势）；
 2. 逐一点评这几个关键失误/转折点（严格依据每个节点的 `played_san`、`best_san`、`punishment_line_san`、`best_line_san`，严禁编造数据之外的着法）；
 3. 给出 1~2 条下一局立刻用得上的针对性改进建议。"""
 
 SYSTEM_PROMPT_WEAKNESS = """你是一位资深国际象棋训练师。
 下面给你提供棋手近期多局复盘聚合出的【失误阶段统计（开局/中局/残局）】、【错招等级分布（Blunder/Mistake/Miss/Inaccuracy）】以及【代表性高损错招样本（全部由 Stockfish 严格算出）】。
-请撰写一份简明、有洞察力且可执行的中文《近期高频弱点诊断与训练建议》（约 280~450 字），包含：
+请撰写一份简明、有洞察力且可执行的《近期高频弱点诊断与训练建议》（约 280~450 字），包含：
 1. 核心痛点定位（指出最薄弱的阶段与主要失分形态）；
 2. 结合 2~3 个代表性错招样本点明共性原因（必须严格引用数据中的 `played_san`、`best_san` 与引擎变着，严禁编造不存在的着法）；
 3. 制定 2~3 条具体可落地的日常训练处方（如战术题主题、开局原则或残局定式练习）。"""
@@ -223,6 +252,7 @@ class CoachService:
         meta: Optional[dict[str, Any]] = None,
         question: Optional[str] = None,
         chat_history: Optional[list[dict[str, str]]] = None,
+        locale: CoachLocale = "zh-CN",
     ) -> dict[str, Any]:
         """解析当前选中着法，或针对该步进行多轮追问。"""
         client, model, raw_key = self._build_client()
@@ -230,7 +260,7 @@ class CoachService:
         context_json = json.dumps(structured, ensure_ascii=False, indent=2)
 
         messages: list[dict[str, str]] = [
-            {"role": "system", "content": SYSTEM_PROMPT_EXPLAIN},
+            coach_system_message(SYSTEM_PROMPT_EXPLAIN, locale),
             {
                 "role": "user",
                 "content": (
@@ -261,9 +291,7 @@ class CoachService:
                 messages=messages,
                 temperature=0.4,
             )
-            answer = (completion.choices[0].message.content or "").strip()
-            if not answer:
-                answer = "教练模型返回了空内容，请检查所选模型是否正常工作。"
+            answer = coach_answer(completion, locale)
             return {
                 "reply": answer,
                 "model": model,
@@ -278,6 +306,7 @@ class CoachService:
         moves: list[dict[str, Any]],
         meta: Optional[dict[str, Any]] = None,
         summary_stats: Optional[dict[str, Any]] = None,
+        locale: CoachLocale = "zh-CN",
     ) -> dict[str, Any]:
         """只提取本局最关键的最多 3 个失误/转折点生成简短复盘总结。"""
         if not moves:
@@ -303,11 +332,11 @@ class CoachService:
         }
 
         messages = [
-            {"role": "system", "content": SYSTEM_PROMPT_SUMMARY},
+            coach_system_message(SYSTEM_PROMPT_SUMMARY, locale),
             {
                 "role": "user",
                 "content": (
-                    "请根据以下对局概览与本局最关键的 3 个转折/失误点结构化数据，生成简短中文复盘总结：\n"
+                    "请根据以下对局概览与本局最关键的 3 个转折/失误点结构化数据，生成简短复盘总结：\n"
                     f"```json\n{json.dumps(overview, ensure_ascii=False, indent=2)}\n```"
                 ),
             },
@@ -319,9 +348,7 @@ class CoachService:
                 messages=messages,
                 temperature=0.45,
             )
-            answer = (completion.choices[0].message.content or "").strip()
-            if not answer:
-                answer = "教练模型返回了空总结，请检查模型服务状态。"
+            answer = coach_answer(completion, locale)
             return {
                 "reply": answer,
                 "model": model,
@@ -331,15 +358,15 @@ class CoachService:
             safe_msg = scrub_secret(str(exc), raw_key)
             raise RuntimeError(f"生成复盘总结失败：{safe_msg}") from exc
 
-    async def generate_weakness_report(self, stats_payload: dict[str, Any]) -> dict[str, Any]:
-        """基于跨对局聚合的阶段弱点统计与代表性错招，生成中文《近期高频弱点诊断与训练建议》。"""
+    async def generate_weakness_report(self, stats_payload: dict[str, Any], locale: CoachLocale = "zh-CN") -> dict[str, Any]:
+        """基于跨对局聚合的阶段弱点统计与代表性错招，生成《近期高频弱点诊断与训练建议》。"""
         total_games = int(stats_payload.get("total_games") or 0)
         if total_games <= 0:
             raise ValueError("历史复盘库中暂无对局记录，请先复盘至少 1 局棋后再生成体检报告。")
 
         client, model, raw_key = self._build_client()
         messages = [
-            {"role": "system", "content": SYSTEM_PROMPT_WEAKNESS},
+            coach_system_message(SYSTEM_PROMPT_WEAKNESS, locale),
             {
                 "role": "user",
                 "content": (
@@ -349,25 +376,23 @@ class CoachService:
             },
         ]
 
-        return await self._report(client, model, raw_key, messages)
+        return await self._report(client, model, raw_key, messages, locale)
 
-    async def tactics_report(self, payload):
+    async def tactics_report(self, payload, locale: CoachLocale = "zh-CN"):
         messages = [
-            {"role": "system", "content": "你是国际象棋教练。只按给定汇总写约180字中文战术建议，引用次数，给两项练习。允许指对手引擎首选应招中的形态，未必实战发生或是失误。命中率不是准确率，弃子和困子只是迹象。勿虚构棋步、等级、全站数据或意图，指出小样本限制。纯文本。"},
+            coach_system_message("你是国际象棋教练。只按给定汇总写一段简短的战术建议，引用次数，给两项练习。允许指对手引擎首选应招中的形态，未必实战发生或是失误。命中率不是准确率，弃子和困子只是迹象。勿虚构棋步、等级、全站数据或意图，指出小样本限制。纯文本。", locale),
             {"role": "user", "content": json.dumps(payload, ensure_ascii=False)},
         ]
-        return await self._report(*self._build_client(), messages)
+        return await self._report(*self._build_client(), messages, locale)
 
-    async def _report(self, client, model, raw_key, messages):
+    async def _report(self, client, model, raw_key, messages, locale):
         try:
             completion = await client.chat.completions.create(
                 model=model,
                 messages=messages,
                 temperature=0.45,
             )
-            answer = (completion.choices[0].message.content or "").strip()
-            if not answer:
-                answer = "教练模型返回了空报告，请检查模型服务状态。"
+            answer = coach_answer(completion, locale)
             return {
                 "reply": answer,
                 "model": model,

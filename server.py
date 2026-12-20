@@ -25,7 +25,7 @@ from pydantic import BaseModel, Field
 BASE_DIR = Path(__file__).resolve().parent
 load_dotenv(BASE_DIR / ".env")
 
-from coach_service import CoachConfigError, build_move_coach_payload, coach_service  # noqa: E402
+from coach_service import CoachConfigError, CoachLocale, build_move_coach_payload, coach_service  # noqa: E402
 from db import review_db  # noqa: E402
 from engine_service import (  # noqa: E402
     ALLOWED_DEPTHS,
@@ -307,11 +307,16 @@ async def api_delete_review(review_id: int) -> dict[str, Any]:
     return {"deleted": True, "review_id": review_id}
 
 
+def coach_locale_cache_key(key: str, locale: CoachLocale) -> str:
+    # Older reports were generated under the Simplified Chinese default.
+    return key if locale == "zh-CN" else f"{key}:locale={locale}"
+
+
 @app.post("/api/coach/explain")
-async def api_coach_explain(req: CoachExplainRequest) -> dict[str, Any]:
+async def api_coach_explain(req: CoachExplainRequest, locale: CoachLocale = "zh-CN") -> dict[str, Any]:
     """按需触发单步 AI 教练解析（首次解析自动写入 SQLite 缓存，重复点击直接秒回）与多轮追问。"""
     is_initial_explain = not (req.question and req.question.strip()) and not req.chat_history
-    cache_key = review_db.build_explain_cache_key(req.review_id, req.move)
+    cache_key = coach_locale_cache_key(review_db.build_explain_cache_key(req.review_id, req.move), locale)
 
     if is_initial_explain and not req.force_refresh:
         cached = review_db.get_coach_cache(cache_key)
@@ -330,6 +335,7 @@ async def api_coach_explain(req: CoachExplainRequest) -> dict[str, Any]:
             meta=req.meta,
             question=req.question,
             chat_history=history_dicts,
+            locale=locale,
         )
         if is_initial_explain:
             review_db.set_coach_cache(
@@ -349,11 +355,11 @@ async def api_coach_explain(req: CoachExplainRequest) -> dict[str, Any]:
 
 
 @app.post("/api/coach/summary")
-async def api_coach_summary(req: CoachSummaryRequest) -> dict[str, Any]:
+async def api_coach_summary(req: CoachSummaryRequest, locale: CoachLocale = "zh-CN") -> dict[str, Any]:
     """按需触发本局 3 大关键失误/转折点 AI 复盘总结（带 SQLite 缓存）。"""
     focus = (req.meta or {}).get("focus_color")
     side = focus if focus in ("white", "black") else "both"
-    cache_key = f"{review_db.build_summary_cache_key(req.review_id, req.moves)}:{side}"
+    cache_key = coach_locale_cache_key(f"{review_db.build_summary_cache_key(req.review_id, req.moves)}:{side}", locale)
     if not req.force_refresh:
         cached = review_db.get_coach_cache(cache_key)
         if cached:
@@ -368,6 +374,7 @@ async def api_coach_summary(req: CoachSummaryRequest) -> dict[str, Any]:
             moves=req.moves,
             meta=req.meta,
             summary_stats=req.summary,
+            locale=locale,
         )
         review_db.set_coach_cache(
             cache_key=cache_key,
@@ -394,19 +401,19 @@ def tactical_stats(player: str = "", limit: Literal["10", "20", "50", "100"] = "
 
 @app.post("/api/coach/tactics")
 async def tactical_report(player: str = "", limit: Literal["10", "20", "50", "100"] = "20",
-                          side: Literal["white", "black", "all"] = "all"):
+                          side: Literal["white", "black", "all"] = "all", locale: CoachLocale = "zh-CN"):
     stats = await asyncio.to_thread(tactical_stats, player, limit, side)
     if not stats["games"]:
         raise HTTPException(400, "当前筛选没有对局")
     payload = tactics.coach_payload(stats)
     config = coach_service.get_effective_config()
     digest = json.dumps([config["model"], config["base_url"], payload])
-    key = "tactics:v1:" + hashlib.sha256(digest.encode()).hexdigest()
+    key = coach_locale_cache_key("tactics:v1:" + hashlib.sha256(digest.encode()).hexdigest(), locale)
     cached = review_db.get_coach_cache(key)
     if cached:
         return {"reply": cached["reply"], "cached": True}
     try:
-        report = await coach_service.tactics_report(payload)
+        report = await coach_service.tactics_report(payload, locale=locale)
     except (CoachConfigError, ValueError, RuntimeError) as exc:
         raise HTTPException(502, str(exc)) from exc
     review_db.set_coach_cache(key, report["reply"], report["model"], "tactics")
@@ -420,11 +427,11 @@ async def api_stats_weaknesses() -> dict[str, Any]:
 
 
 @app.post("/api/coach/weakness_report")
-async def api_coach_weakness_report() -> dict[str, Any]:
+async def api_coach_weakness_report(locale: CoachLocale = "zh-CN") -> dict[str, Any]:
     """基于历史聚合统计与代表性错招，生成《近期高频弱点诊断与训练建议》。"""
     stats = review_db.get_weakness_stats()
     try:
-        report = await coach_service.generate_weakness_report(stats)
+        report = await coach_service.generate_weakness_report(stats, locale=locale)
         return {
             "reply": report["reply"],
             "model": report["model"],

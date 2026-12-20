@@ -165,6 +165,7 @@ const dashboardLanguage = (() => {
     }
     for (const button of languageButtons) {
       button.addEventListener("click", () => {
+        if (locale === button.dataset.reviewLocale) return;
         locale = button.dataset.reviewLocale;
         update();
         try {
@@ -177,5 +178,10 @@ const dashboardLanguage = (() => {
     }
     update();
   }
-  return {t, initialize};
+  function coachUrl(path) {
+    const url = new URL(path, location.origin);
+    url.searchParams.set("locale", locale);
+    return url.pathname + url.search;
+  }
+  return {t, initialize, coachUrl, get locale() { return locale; }};
 })();

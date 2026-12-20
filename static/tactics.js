@@ -3,10 +3,11 @@ function setupTactics(stop, username, jump, train) {
   const $ = id => document.getElementById(id);
   const dialog = $("tactics"), body = $("tBody"), player = $("tPlayer");
   let serial = 0, mode = "found", stats, query;
+  let tacticsRequest = null;
   const rate = (n, total) => total ? (100 * n / total).toFixed(1) + "%" : "—";
 
-  async function request(url, method = "GET") {
-    const response = await fetch(url, {method, cache: "no-store"});
+  async function request(url, method = "GET", signal) {
+    const response = await fetch(url, {method, signal, cache: "no-store"});
     const data = await response.json();
     if (!response.ok) throw Error(data.detail || t("请求失败"));
     return data;
@@ -141,14 +142,21 @@ function setupTactics(stop, username, jump, train) {
       $("tAllowed").onclick = () => render("allowed");
       $("tAI").onclick = async () => {
         const out = $("tReport"), button = $("tAI");
+        const controller = new AbortController();
+        tacticsRequest = controller;
         button.disabled = true;
         out.textContent = t("正在生成训练建议…");
         try {
-          const res = await request("/api/coach/tactics" + query, "POST");
+          const url = dashboardLanguage.coachUrl("/api/coach/tactics" + query);
+          const res = await request(url, "POST", controller.signal);
+          if (controller.signal.aborted) return;
           out.textContent = (res.cached ? t("已缓存 · ") : "") + res.reply;
         } catch (err) {
+          if (controller.signal.aborted) return;
           out.textContent = err.message;
           button.disabled = false;
+        } finally {
+          if (tacticsRequest === controller) tacticsRequest = null;
         }
         if (out.isConnected && dialog.open) out.scrollIntoView({block:"nearest"});
       };
@@ -318,6 +326,12 @@ function setupTactics(stop, username, jump, train) {
     syncBatch("/api/batch/"+job.id+"/stop",{method:"POST"});
   };
   document.addEventListener("reviewlanguagechange", () => {
+    tacticsRequest?.abort();
+    tacticsRequest = null;
+    if ($("tReport")) {
+      $("tReport").textContent = "";
+      $("tAI").disabled = false;
+    }
     if (job) paintBatch(job, ["fetching", "running", "stopping"].includes(job.status));
     const unidentified = player.querySelector('option[value=""]');
     if (unidentified) unidentified.textContent = t("未识别棋手");

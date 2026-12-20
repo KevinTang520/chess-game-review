@@ -66,6 +66,8 @@
     isFlipped: false,
     autoPlayTimer: null,
     coachRequest: null,
+    coachLocale: dashboardLanguage.locale,
+    coachSessions: new Map(),
     fetchedGames: [],
     coachChatsByPly: {},
     summaryChat: null,
@@ -1040,6 +1042,7 @@
     state.review = data;
     state.currentPly = 0;
     state.variationPreview = null;
+    state.coachSessions.clear();
     state.coachChatsByPly = {};
     state.summaryChat = null;
     state.summaryCached = false;
@@ -1530,24 +1533,33 @@
     }
   }
 
+  let weaknessRequest = null;
+
   async function generateWeaknessReport() {
+    const controller = new AbortController();
+    weaknessRequest = controller;
     el.btnGenerateWeaknessReport.disabled = true;
     el.weaknessReportLoading.classList.remove("hidden");
     el.weaknessReportOutput.classList.add("hidden");
 
     try {
-      const resp = await fetch("/api/coach/weakness_report", { method: "POST" });
+      const resp = await fetch(dashboardLanguage.coachUrl("/api/coach/weakness_report"), { method: "POST", signal: controller.signal });
       const data = await resp.json();
       if (!resp.ok) throw new Error(data.detail || "生成体检报告失败");
 
+      if (controller.signal.aborted) return;
       el.weaknessReportOutput.textContent = data.reply;
       el.weaknessReportOutput.classList.remove("hidden");
     } catch (err) {
+      if (controller.signal.aborted) return;
       el.weaknessReportOutput.textContent = `❌ ${err.message}`;
       el.weaknessReportOutput.classList.remove("hidden");
     } finally {
-      el.weaknessReportLoading.classList.add("hidden");
-      el.btnGenerateWeaknessReport.disabled = false;
+      if (weaknessRequest === controller) {
+        weaknessRequest = null;
+        el.weaknessReportLoading.classList.add("hidden");
+        el.btnGenerateWeaknessReport.disabled = false;
+      }
     }
   }
 
@@ -1645,7 +1657,7 @@
     const signal = beginCoachRequest();
 
     try {
-      const resp = await fetch("/api/coach/explain", {
+      const resp = await fetch(dashboardLanguage.coachUrl("/api/coach/explain"), {
         signal,
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -1686,7 +1698,7 @@
     const signal = beginCoachRequest();
 
     try {
-      const resp = await fetch("/api/coach/summary", {
+      const resp = await fetch(dashboardLanguage.coachUrl("/api/coach/summary"), {
         signal,
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -1766,6 +1778,11 @@
       stopAutoPlay();
       cancelCoachRequest();
       state.summaryChat = null;
+      state.summaryCached = false;
+      for (const session of state.coachSessions.values()) {
+        session.summary = null;
+        session.cached = false;
+      }
       updatePlaybackHint();
       updateControlButtons();
       renderCoachThreadForCurrentPly();
@@ -1839,6 +1856,29 @@
     el.btnOpenWeakness.addEventListener("click", openWeaknessModal);
     el.btnCloseWeakness.addEventListener("click", () => el.weaknessModal.classList.add("hidden"));
     el.btnGenerateWeaknessReport.addEventListener("click", generateWeaknessReport);
+
+    document.addEventListener("reviewlanguagechange", () => {
+      if (state.coachLocale === dashboardLanguage.locale) return;
+      cancelCoachRequest();
+      state.coachSessions.set(state.coachLocale, {
+        chats: state.coachChatsByPly,
+        summary: state.summaryChat,
+        cached: state.summaryCached,
+      });
+      state.coachLocale = dashboardLanguage.locale;
+      const session = state.coachSessions.get(state.coachLocale);
+      state.coachChatsByPly = session?.chats || {};
+      state.summaryChat = session?.summary || null;
+      state.summaryCached = session?.cached || false;
+
+      weaknessRequest?.abort();
+      weaknessRequest = null;
+      el.weaknessReportLoading.classList.add("hidden");
+      el.weaknessReportOutput.classList.add("hidden");
+      el.btnGenerateWeaknessReport.disabled = false;
+      renderCoachThreadForCurrentPly();
+      updateControlButtons();
+    });
 
     // 教练按钮与多轮追问
     el.btnExplainMove.addEventListener("click", () => requestExplainCurrentMove(""));
