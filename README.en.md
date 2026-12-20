@@ -23,4 +23,4 @@ The installer includes Python, the required packages, and Stockfish. Review hist
 
 In **设置** (Settings), choose a cloud provider or set up local [Ollama](https://ollama.com/). For cloud AI, enter your own API key on each computer. The coach uses Stockfish's analysis to explain moves and suggest exercises. Game review and batch review use Stockfish locally.
 
-Use the language selector at the top of the Personal Dashboard to switch between Simplified Chinese, Traditional Chinese, and English. The main review interface and coach prompts use Simplified Chinese.
+Use the language selector at the bottom right of the main screen or in the Personal Dashboard to switch between Simplified Chinese, Traditional Chinese, and English. The main review interface and coach prompts use Simplified Chinese.

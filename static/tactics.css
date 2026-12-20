@@ -55,3 +55,20 @@
 #batchProgress {width:100%;accent-color:#bda5ff;margin-top:8px}
 #batchStatus:not(:empty) {margin-top:8px;color:#b2e8da;font-size:13px}
 #batchErrors {white-space:pre-wrap;color:#ffb893;max-height:95px;overflow:auto;font-size:13px}
+#mainLanguageControl {
+  position:fixed;
+  right:max(14px, env(safe-area-inset-right));
+  bottom:max(14px, env(safe-area-inset-bottom));
+  z-index:80;
+  display:flex;
+  align-items:center;
+  gap:8px;
+  padding:6px 8px 6px 12px;
+  border:1px solid var(--border-subtle);
+  border-radius:10px;
+  background:var(--bg-panel);
+  color:var(--text-secondary);
+  box-shadow:0 4px 16px #0006;
+  font-size:12px;
+}
+#mainLanguageControl select {width:auto; padding:6px 8px; font-size:13px}

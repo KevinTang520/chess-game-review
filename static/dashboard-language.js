@@ -117,6 +117,7 @@ const dashboardLanguage = (() => {
     "请求失败": ["請求失敗","Request failed"],
     "复盘": ["複盤","Review"],
     "本地统计": ["本機統計","Local statistics"],
+    "数据中心语言": ["資料中心語言","Dashboard language"],
     "语言": ["語言","Language"],
     "{0} 局": ["{0} 局","{0} games"],
     "{0} 手": ["{0} 手","{0} moves"],
@@ -132,31 +133,40 @@ const dashboardLanguage = (() => {
   if (!["zh-CN", "zh-TW", "en"].includes(locale)) locale = "zh-CN";
   function t(source, ...values) {
     const index = {"zh-TW": 0, en: 1}[locale];
+    if (locale === "en" && source === "{0} 局" && Number(values[0]) === 1) {
+      return "1 game";
+    }
     const translation = Object.hasOwn(translations, source) ? translations[source][index] : undefined;
     return (translation || source).replace(/\{(\d+)\}/g, (match, number) => values[number] ?? match);
   }
 
   function bind(onChange) {
     const panel = document.getElementById("tactics");
-    const selector = document.getElementById("dashboardLanguage");
+    const mainControl = document.getElementById("mainLanguageControl");
+    const selectors = [
+      document.getElementById("dashboardLanguage"),
+      document.getElementById("mainDashboardLanguage")
+    ];
     const opener = document.getElementById("openTactics");
-    const labels = [...panel.querySelectorAll("[data-dashboard-text]"), opener]
+    const labels = [...document.querySelectorAll("[data-dashboard-text]"), opener]
       .map(node => [node, node.dataset.dashboardPattern || node.textContent, node.dataset.dashboardValue]);
-    const attributes = [...panel.querySelectorAll("[data-dashboard-attributes]")].flatMap(node =>
+    const attributes = [...document.querySelectorAll("[data-dashboard-attributes]")].flatMap(node =>
       node.dataset.dashboardAttributes.split(" ").map(name => [node, name, node.getAttribute(name)])
     );
     function update() {
-      panel.lang = opener.lang = locale;
-      selector.value = locale;
+      panel.lang = opener.lang = mainControl.lang = locale;
+      for (const selector of selectors) selector.value = locale;
       for (const [node, source, value] of labels) node.textContent = t(source, value);
       for (const [node, name, source] of attributes) node.setAttribute(name, t(source));
     }
-    selector.addEventListener("change", () => {
-      locale = selector.value;
-      localStorage.setItem("dashboardLanguage", locale);
-      update();
-      onChange();
-    });
+    for (const selector of selectors) {
+      selector.addEventListener("change", () => {
+        locale = selector.value;
+        localStorage.setItem("dashboardLanguage", locale);
+        update();
+        onChange();
+      });
+    }
     update();
   }
   return {t, bind};
