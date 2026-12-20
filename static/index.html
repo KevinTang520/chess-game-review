@@ -6,7 +6,7 @@
   <title>国际象棋 Chess AI Game Review 复盘室</title>
   <link rel="stylesheet" href="/static/style.css?v=studio3" />
   <link rel="stylesheet" href="/static/studio.css?v=4" />
-  <link rel="stylesheet" href="/static/tactics.css?v=lang2" />
+  <link rel="stylesheet" href="/static/tactics.css?v=lang3" />
 </head>
 <body>
   <!-- 顶部导航与工具栏 -->
@@ -414,11 +414,11 @@
 
   <dialog id="tactics" aria-labelledby="tacticsTitle">
     <header><h2 id="tacticsTitle" data-dashboard-text>个人数据中心</h2>
-      <select id="dashboardLanguage" class="input-select" aria-label="语言" data-dashboard-attributes="aria-label">
-        <option value="zh-CN" lang="zh-CN">简体中文</option>
-        <option value="zh-TW" lang="zh-TW">繁體中文</option>
-        <option value="en" lang="en">English</option>
-      </select>
+      <div class="language-options" role="group" aria-label="语言" data-dashboard-attributes="aria-label">
+        <button data-review-locale="zh-CN" type="button" lang="zh-CN">简体</button>
+        <button data-review-locale="zh-TW" type="button" lang="zh-TW">繁體</button>
+        <button data-review-locale="en" type="button" lang="en">English</button>
+      </div>
       <select id="tPlayer" class="input-select" aria-label="统计棋手" data-dashboard-attributes="aria-label"></select>
       <select id="tSide" class="input-select" aria-label="执棋方" data-dashboard-attributes="aria-label"><option value="all" data-dashboard-text>不分执色</option><option value="white" data-dashboard-text>我执白</option><option value="black" data-dashboard-text>我执黑</option></select>
       <select id="tLimit" class="input-select" aria-label="复盘范围" data-dashboard-attributes="aria-label"><option value="10" data-dashboard-text data-dashboard-value="10" data-dashboard-pattern="近 {0} 局">近 10 局</option><option value="20" selected data-dashboard-text data-dashboard-value="20" data-dashboard-pattern="近 {0} 局">近 20 局</option><option value="50" data-dashboard-text data-dashboard-value="50" data-dashboard-pattern="近 {0} 局">近 50 局</option><option value="100" data-dashboard-text data-dashboard-value="100" data-dashboard-pattern="近 {0} 局">近 100 局</option></select>
@@ -485,18 +485,16 @@
       </footer>
     </div>
   </dialog>
-  <label id="mainLanguageControl" lang="zh-CN" data-dashboard-attributes="title" title="语言">
-    <span data-dashboard-text>语言</span>
-    <select id="mainDashboardLanguage" class="input-select">
-      <option value="zh-CN" lang="zh-CN">简体中文</option>
-      <option value="zh-TW" lang="zh-TW">繁體中文</option>
-      <option value="en" lang="en">English</option>
-    </select>
-  </label>
+  <div id="mainLanguageControl" class="language-options" role="group" lang="zh-CN" aria-label="语言" data-dashboard-attributes="aria-label">
+    <button data-review-locale="zh-CN" type="button" lang="zh-CN">简体</button>
+    <button data-review-locale="zh-TW" type="button" lang="zh-TW">繁體</button>
+    <button data-review-locale="en" type="button" lang="en">English</button>
+  </div>
   <script src="/static/studio.js?v=4"></script>
-  <script src="/static/review-language.js?v=1"></script>
-  <script src="/static/dashboard-language.js?v=3"></script>
-  <script src="/static/tactics.js?v=lang1"></script>
-  <script src="/static/app.js?v=tactics1"></script>
+  <script src="/static/review-language.js?v=2"></script>
+  <script src="/static/dashboard-language.js?v=5"></script>
+  <script src="/static/tactics.js?v=lang2"></script>
+  <script src="/static/app.js?v=lang2"></script>
+  <script>dashboardLanguage.initialize();</script>
 </body>
 </html>

@@ -128,7 +128,12 @@ const dashboardLanguage = (() => {
     "按对局时间 · {0} 局": ["依對局時間 · {0} 局","By game date · {0} games"],
     "相近分对手取自同局双方分差 ≤ 150 的本地记录（{0} 局 · {1} 手）。": ["相近積分對手取自同局雙方分差 ≤ 150 的本機紀錄（{0} 局 · {1} 手）。","Similar-rated opponents are from local games within a 150-point rating difference ({0} games · {1} moves)."]
   };
-  let locale = localStorage.getItem("dashboardLanguage") || "zh-CN";
+  let locale = "zh-CN";
+  try {
+    locale = localStorage.getItem("dashboardLanguage") || "zh-CN";
+  } catch {
+    // The current page can still switch languages with storage disabled.
+  }
   if (!["zh-CN", "zh-TW", "en"].includes(locale)) locale = "zh-CN";
   function t(source, ...values) {
     const index = {"zh-TW": 0, en: 1}[locale];
@@ -139,13 +144,10 @@ const dashboardLanguage = (() => {
     return (translation || source).replace(/\{(\d+)\}/g, (match, number) => values[number] ?? match);
   }
 
-  function bind(onChange) {
+  function initialize() {
     const panel = document.getElementById("tactics");
     const mainControl = document.getElementById("mainLanguageControl");
-    const selectors = [
-      document.getElementById("dashboardLanguage"),
-      document.getElementById("mainDashboardLanguage")
-    ];
+    const languageButtons = document.querySelectorAll("[data-review-locale]");
     const opener = document.getElementById("openTactics");
     const labels = [...document.querySelectorAll("[data-dashboard-text]"), opener]
       .map(node => [node, node.dataset.dashboardPattern || node.textContent, node.dataset.dashboardValue]);
@@ -154,20 +156,26 @@ const dashboardLanguage = (() => {
     );
     function update() {
       panel.lang = opener.lang = mainControl.lang = locale;
-      for (const selector of selectors) selector.value = locale;
+      for (const button of languageButtons) {
+        button.setAttribute("aria-pressed", button.dataset.reviewLocale === locale);
+      }
       for (const [node, source, value] of labels) node.textContent = t(source, value);
       for (const [node, name, source] of attributes) node.setAttribute(name, t(source));
       reviewLanguage.setLocale(locale);
     }
-    for (const selector of selectors) {
-      selector.addEventListener("change", () => {
-        locale = selector.value;
-        localStorage.setItem("dashboardLanguage", locale);
+    for (const button of languageButtons) {
+      button.addEventListener("click", () => {
+        locale = button.dataset.reviewLocale;
         update();
-        onChange();
+        try {
+          localStorage.setItem("dashboardLanguage", locale);
+        } catch {
+          // The selection remains active until the page closes.
+        }
+        document.dispatchEvent(new Event("reviewlanguagechange"));
       });
     }
     update();
   }
-  return {t, bind};
+  return {t, initialize};
 })();

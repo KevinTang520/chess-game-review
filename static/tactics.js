@@ -317,7 +317,7 @@ function setupTactics(stop, username, jump, train) {
     cancel.disabled = true;
     syncBatch("/api/batch/"+job.id+"/stop",{method:"POST"});
   };
-  dashboardLanguage.bind(() => {
+  document.addEventListener("reviewlanguagechange", () => {
     if (job) paintBatch(job, ["fetching", "running", "stopping"].includes(job.status));
     const unidentified = player.querySelector('option[value=""]');
     if (unidentified) unidentified.textContent = t("未识别棋手");

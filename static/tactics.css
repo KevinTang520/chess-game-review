@@ -62,8 +62,7 @@
   z-index:80;
   display:flex;
   align-items:center;
-  gap:8px;
-  padding:6px 8px 6px 12px;
+  padding:4px;
   border:1px solid var(--border-subtle);
   border-radius:10px;
   background:var(--bg-panel);
@@ -71,4 +70,19 @@
   box-shadow:0 4px 16px #0006;
   font-size:12px;
 }
-#mainLanguageControl select {width:auto; padding:6px 8px; font-size:13px}
+.language-options {display:flex; gap:3px; align-items:center}
+.language-options button {
+  border:1px solid transparent;
+  border-radius:6px;
+  background:transparent;
+  color:var(--text-secondary);
+  padding:6px 8px;
+  font:inherit;
+  cursor:pointer;
+}
+.language-options button:hover {color:var(--text-primary)}
+.language-options button[aria-pressed="true"] {
+  background:var(--bg-panel-elevated);
+  border-color:var(--border-subtle);
+  color:var(--text-primary);
+}
