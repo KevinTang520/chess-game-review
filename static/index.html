@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>国际象棋 Chess AI Game Review 复盘室</title>
+  <link rel="stylesheet" href="/static/style.css?v=studio3" />
+  <link rel="stylesheet" href="/static/studio.css?v=4" />
+  <link rel="stylesheet" href="/static/tactics.css?v=batch1" />
+</head>
+<body>
+  <!-- 顶部导航与工具栏 -->
+  <header class="topbar">
+    <div class="brand-group">
+      <span class="brand-logo">♞</span>
+      <div>
+        <h1 class="brand-title">棋局复盘</h1>
+
+      </div>
+    </div>
+
+    <div class="topbar-right">
+      <div class="status-group">
+        <span id="engineStatusBadge" class="status-pill status-checking" title="Stockfish 引擎状态">检测引擎中...</span>
+        <span id="coachStatusBadge" class="status-pill status-info" title="AI 教练模型">LLM: 加载中</span>
+      </div>
+
+      <div class="nav-actions">
+        <button id="toggleImport" class="primary-btn" aria-expanded="false">＋ 导入对局</button>
+        <button id="openTraining" class="nav-tool-btn" type="button">错题训练</button>
+        <button id="btnOpenHistory" class="nav-tool-btn" type="button" title="查看本地保存的历史复盘记录">
+          历史复盘 <span id="historyCountBadge" class="count-chip">0</span>
+        </button>
+        <button id="openTactics" class="nav-tool-btn" type="button">个人数据中心</button>
+        <button id="btnOpenWeakness" class="nav-tool-btn" type="button" title="跨对局高频弱点统计与 AI 体检报告">
+          弱点体检
+        </button>
+        <button id="btnOpenSettings" class="nav-tool-btn" type="button" title="配置云端大模型或本地 Ollama">
+          设置
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 引擎缺失或全局提示横幅 -->
+  <div id="globalAlert" class="global-alert hidden"></div>
+
+  <!-- 棋谱导入控制面板 -->
+  <section class="import-bar hidden" id="importPanel">
+    <div class="import-tabs">
+      <button id="tabChessCom" class="tab-btn active" type="button">Chess.com 拉取对局</button>
+      <button id="tabPgn" class="tab-btn" type="button">粘贴 PGN 棋谱</button>
+      <button id="btnLoadSample" class="ghost-btn" type="button" title="载入一盘包含弃子妙手与失误的经典短局">载入示例棋谱</button>
+    </div>
+
+    <!-- 模式 A：Chess.com 拉取 -->
+    <div id="panelChessCom" class="import-mode-panel">
+      <div class="form-inline">
+        <label class="field-label" for="chesscomUser">用户名</label>
+        <input id="chesscomUser" class="input-text user-input" type="text" value="KevinTangROC" placeholder="输入 Chess.com 用户名" />
+        <button id="btnFetchGames" class="secondary-btn" type="button">拉取近期对局</button>
+
+        <select id="chesscomGamesSelect" aria-label="选择近期对局" class="input-select games-select" disabled>
+          <option value="">正在加载近期对局…</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- 模式 B：PGN 粘贴 -->
+    <div id="panelPgn" class="import-mode-panel hidden">
+      <textarea id="pgnInput" class="pgn-textarea" rows="3" placeholder="在此粘贴标准 PGN 棋谱文本（例如从 Chess.com / Lichess 导出的 PGN）..."></textarea>
+    </div>
+
+    <!-- 深度选择与启动复盘 -->
+    <div class="analyze-action-bar">
+      <div class="depth-box">
+        <label class="field-label" for="depthSelect">分析深度</label>
+        <select id="depthSelect" class="input-select depth-select">
+          <option value="12">Depth 12（极速）</option>
+          <option value="14" selected>Depth 14（标准推荐）</option>
+          <option value="16">Depth 16（深度精算）</option>
+          <option value="18">Depth 18（大师慢算）</option>
+        </select>
+      </div>
+      <button id="btnAnalyze" class="primary-btn" type="button">开始 AI 复盘</button>
+      <span id="analyzeProgressText" class="progress-hint"></span>
+    </div>
+  </section>
+
+  <!-- 主复盘双栏工作区 -->
+  <main class="workspace">
+    <!-- 左栏：胜率条 + 8x8 棋盘 + SVG 箭头徽章层 + 步进控制 -->
+    <section class="col-board">
+      <div class="player-strip" id="topPlayerBar">
+        <div class="player-ident">
+          <span class="color-dot black-dot" id="topColorDot"></span>
+          <span class="player-name" id="topPlayerName">黑方 (Black)</span>
+          <span class="player-elo" id="topPlayerElo"></span>
+        </div>
+        <span class="game-meta-tag" id="gameResultTag">*</span>
+      </div>
+
+      <div class="board-stage">
+        <!-- 垂直黑白实时胜率条（始终显示白方视角评分或 M3/-M2） -->
+        <div class="eval-bar-container" id="evalBarContainer" title="实时白方视角评估与胜率">
+          <div class="eval-bar-black" id="evalBarBlack"></div>
+          <div class="eval-bar-white" id="evalBarWhite"></div>
+          <span class="eval-score-label" id="evalScoreLabel">+0.20</span>
+        </div>
+
+        <!-- 8x8 棋盘与精准叠加 SVG 层 -->
+        <div class="board-outer">
+          <div id="chessboard" class="chessboard" aria-label="国际象棋复盘棋盘"></div>
+          <svg id="boardOverlay" class="board-overlay" viewBox="0 0 800 800" preserveAspectRatio="xMidYMid meet"></svg>
+        </div>
+      </div>
+
+      <div class="player-strip" id="bottomPlayerBar">
+        <div class="player-ident">
+          <span class="color-dot white-dot" id="bottomColorDot"></span>
+          <span class="player-name" id="bottomPlayerName">白方 (White)</span>
+          <span class="player-elo" id="bottomPlayerElo"></span>
+        </div>
+        <span class="ply-indicator" id="plyIndicator">初始局面</span>
+      </div>
+
+      <!-- Phase 3：引擎变着临时推演提示条（支持步进推演与一键退回原对局主线） -->
+      <div id="variationBanner" class="variation-banner hidden">
+        <div class="var-banner-info">
+          <span class="var-badge">🔬 变着推演</span>
+          <span id="variationBannerText">推荐线 1/3</span>
+        </div>
+        <div class="var-banner-actions">
+          <button id="btnVarPrev" class="var-mini-btn" type="button" title="推演上一步">◀</button>
+          <button id="btnVarNext" class="var-mini-btn" type="button" title="推演下一步">▶</button>
+          <button id="btnExitVariation" class="var-exit-btn" type="button">↩ 退回原对局主线</button>
+        </div>
+      </div>
+
+      <!-- 棋盘步进与翻转控制栏 -->
+      <div class="board-controls">
+        <button id="btnFirst" class="ctrl-btn" type="button" title="首步 (Home)">⏮</button>
+        <button id="btnPrev" class="ctrl-btn" type="button" title="上一步 (←)">◀</button>
+        <button id="btnPlay" class="ctrl-btn play-btn" type="button" title="自动播放/暂停 (Space)">▶ 播放</button>
+        <button id="btnNext" class="ctrl-btn" type="button" title="下一步 (→)">▶</button>
+        <button id="btnLast" class="ctrl-btn" type="button" title="末步 (End)">⏭</button>
+        <button id="btnFlip" class="ctrl-btn flip-btn" type="button" title="翻转棋盘 (F)">⇅ 翻转</button>
+      </div>
+      <div class="board-tools">
+        <button id="explore" class="ctrl-btn">自由推演</button>
+        <button id="threats" class="ctrl-btn" aria-pressed="false">显示威胁</button>
+        <button id="sound" class="ctrl-btn" aria-pressed="true">音效开</button>
+        <label>大小 <input id="scale" type="range" min="65" max="115" step="5" value="100"></label>
+        <button id="expand" class="ctrl-btn">全屏</button>
+      </div>
+      <div id="branch" class="hidden">
+        <span id="branchText"></span>
+        <button class="ctrl-btn" id="undoBranch">撤回</button>
+        <button class="ctrl-btn" id="leaveBranch">回主线</button>
+      </div>
+      <div id="promotionChoices" class="hidden"></div>
+      <div id="boardNote" role="status"></div>
+      <div class="playback-status">
+        <span id="plyProgress"></span>
+        <span id="playbackHint" role="status"></span>
+      </div>
+      <p class="shortcut-tip">快捷键：<code>←</code> / <code>→</code> 步进 · <code>Space</code> 自动播放 · <code>F</code> 翻转棋盘</p>
+    </section>
+
+    <!-- 中栏：准确度卡片 + 原生 SVG 胜率曲线 + 着法评级统计 + 当前步详情 + 逐手棋谱 -->
+    <section class="col-review">
+      <!-- 双方准确度卡片 -->
+      <div class="card accuracy-card">
+        <div class="card-header-row">
+          <h2 class="card-title">对局准确度</h2>
+          <button id="btnNextMistake" class="mini-danger-btn" type="button" disabled>⏭ 我的下一处失误</button>
+        </div>
+        <div class="accuracy-grid">
+          <div class="acc-box acc-white">
+            <span class="acc-player" id="accWhiteName">白方</span>
+            <span class="acc-value" id="accWhiteVal">--</span>
+          </div>
+          <div class="acc-vs">VS</div>
+          <div class="acc-box acc-black">
+            <span class="acc-player" id="accBlackName">黑方</span>
+            <span class="acc-value" id="accBlackVal">--</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Phase 2：纯前端原生 SVG 胜率变化折线图 -->
+      <div class="card chart-card">
+        <div class="chart-header">
+          <h3 class="sub-card-title" style="margin-bottom:0">白方胜率走势 <span class="hint-inline">· 点击跳转</span></h3>
+          <span id="chartHoverHint" class="chart-hover-hint"></span>
+        </div>
+        <div class="winrate-chart-wrap">
+          <svg id="winRateChart" class="winrate-svg" viewBox="0 0 500 110" preserveAspectRatio="none"></svg>
+        </div>
+      </div>
+
+      <nav class="review-tabs" aria-label="复盘面板">
+        <button data-pane="overview" aria-pressed="true">复盘</button>
+        <button data-pane="notation">棋谱</button>
+        <button data-pane="analysis">分析</button>
+        <button data-pane="coach">AI 教练</button>
+      </nav>
+      <section id="overview" class="pane">
+      <!-- 当前半步引擎评估卡片 -->
+      <div class="card move-insight-card" id="moveInsightCard">
+        <div class="insight-empty" id="insightEmpty">选择「导入对局」或「历史复盘」开始。也可以直接在棋盘上试走。</div>
+        <div class="insight-body hidden" id="insightBody">
+          <div class="insight-top">
+            <span id="insightBadge" class="cls-pill">★ 最佳</span>
+            <span id="insightMoveTitle" class="insight-move-title">1. e4</span>
+            <span id="insightEvalShift" class="insight-eval-shift">+0.20 → +0.25</span>
+          </div>
+          <div class="insight-meta-line" id="insightWinLoss">胜率损失：0.0% · 单步准确度：100%</div>
+          <p id="mistakeReason" class="hidden"></p>
+          <div class="pv-hint-tip">点击下方任意一步变着，可在棋盘上临时推演后续变化与下一步箭头：</div>
+          <div class="pv-row">
+            <span class="pv-label best-label">推荐最佳：</span>
+            <div id="insightBestLine" class="pv-moves-chips">--</div>
+          </div>
+          <div class="pv-row" id="punishRow">
+            <span class="pv-label punish-label">对手应对/惩罚：</span>
+            <div id="insightPunishLine" class="pv-moves-chips">--</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="review-playback">
+        <label>我执 <select id="reviewSide" class="input-select" disabled>
+          <option value="">请选择</option>
+          <option value="white">白方</option>
+          <option value="black">黑方</option>
+        </select></label>
+        <label>自动暂停 <select id="pauseMode" class="input-select">
+          <option value="major">失误、败着、错失</option>
+          <option value="blunder">仅败着</option>
+          <option value="all">包括欠妥</option>
+          <option value="off">关闭</option>
+        </select></label>
+      </div>
+      <div class="retry-options">
+        <label><input type="checkbox" id="autoRetry"> 自动打开重走</label>
+        <label title="自动播放停在我的严重失误时调用已配置的教练，云端服务可能计费"><input type="checkbox" id="autoExplain"> 自动讲解我的失误</label>
+        <button id="retryCurrent" class="nav-tool-btn" disabled>重走当前步</button>
+      </div>
+      </section>
+      <section id="notation" class="pane hidden">
+      <!-- 逐手着法列表 -->
+      <div class="card movelist-card">
+        <h3 class="sub-card-title">逐手棋谱</h3>
+        <div id="moveListContainer" class="movelist-scroll">
+          <div class="empty-placeholder">暂无着法记录</div>
+        </div>
+      </div>
+      <!-- 各评级统计计数（点击跳到下一处对应评级着法） -->
+      <div class="card stats-card">
+        <h3 class="sub-card-title">着法评级统计 <span class="hint-inline">（点击任意行跳转对应着法）</span></h3>
+        <div id="classificationStats" class="cls-stats-table"></div>
+      </div>
+
+      </section>
+      <section id="analysis" class="pane card hidden">
+        <h3>当前局面 · Stockfish</h3>
+        <p id="analysisStatus" role="status"></p>
+        <div id="lines"></div>
+        <p class="hint-inline">评分以白方为准。点击候选着法开始推演，也可以直接拖动棋子。</p>
+      </section>
+      <section id="coach" class="pane col-coach hidden">
+      <div class="card coach-card">
+        <div class="coach-header">
+          <div class="coach-avatar">🎓</div>
+          <div>
+            <h2 class="card-title">AI 国际象棋私人教练</h2>
+            <p class="coach-subtitle">依据 Stockfish 推荐线解读当前着法</p>
+          </div>
+        </div>
+
+        <div class="coach-actions">
+          <button id="btnExplainMove" class="coach-action-btn primary-coach-btn" type="button" disabled>
+            解析当前步
+          </button>
+          <button id="btnGameSummary" class="coach-action-btn secondary-coach-btn" type="button" disabled>
+            本局关键转折
+          </button>
+        </div>
+
+        <!-- 教练对话区 -->
+        <div id="coachMessages" class="coach-messages">
+          <div class="coach-welcome">
+            <p>你好！我是你的本地复盘教练。</p>
+            <ul>
+              <li>完成引擎分析后，选中任意一步点击<strong>「解析当前步」</strong>，我会结合引擎推荐线与惩罚变着为你拆解棋理（已解析过的步会自动本地缓存秒开）。</li>
+              <li>点击<strong>「本局关键转折」</strong>，可快速获取整盘最关键的 3 处胜负手点评。</li>
+              <li>复盘多局后，点击右上角<strong>「弱点体检」</strong>可生成跨对局弱点诊断与训练处方。</li>
+            </ul>
+          </div>
+        </div>
+
+        <!-- 加载提示 -->
+        <div id="coachLoading" class="coach-loading hidden">
+          <span class="spinner"></span>
+          <span>AI 教练正在结合 Stockfish 变着思考中...</span>
+        </div>
+
+        <!-- 多轮追问输入框 -->
+        <form id="coachAskForm" class="coach-ask-bar">
+          <input
+            id="coachQuestionInput"
+            class="input-text coach-input"
+            type="text"
+            placeholder="针对当前步继续追问教练（例如：如果我先出象会怎样？）"
+            disabled
+          />
+          <button id="btnSendQuestion" class="primary-btn send-btn" type="submit" disabled>发送</button>
+        </form>
+      </div>
+      </section>
+    </section>
+  </main>
+
+  <!-- Phase 2：历史复盘侧边抽屉 -->
+  <div id="drawerBackdrop" class="overlay-backdrop hidden"></div>
+  <aside id="historyDrawer" class="side-drawer hidden" aria-label="历史复盘列表">
+    <div class="drawer-header">
+      <h3>本地历史复盘库</h3>
+      <button id="btnCloseHistory" class="icon-close-btn" type="button">✕</button>
+    </div>
+    <p class="drawer-sub">所有复盘结果已自动保存在本地 SQLite，点击「重开」无需重跑引擎即可秒开。</p>
+    <div id="historyList" class="history-list">
+      <div class="empty-placeholder">加载中...</div>
+    </div>
+  </aside>
+
+  <!-- Phase 2：网页端 LLM 与默认深度设置弹窗 -->
+  <div id="settingsModal" class="modal-wrap hidden" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3>AI 教练模型与引擎默认设置</h3>
+        <button id="btnCloseSettings" class="icon-close-btn" type="button">✕</button>
+      </div>
+
+      <div class="preset-row">
+        <span class="field-label">快捷填充：</span>
+        <button type="button" class="preset-chip" data-preset="ollama">本地 Ollama</button>
+        <button type="button" class="preset-chip" data-preset="deepseek">DeepSeek</button>
+        <button type="button" class="preset-chip" data-preset="openai">OpenAI</button>
+        <button type="button" class="preset-chip" data-preset="gemini">Gemini 兼容</button>
+      </div>
+
+      <form id="settingsForm" class="modal-form">
+        <div class="form-group">
+          <label for="setBaseUrl">LLM_BASE_URL（OpenAI 兼容接口地址）</label>
+          <input id="setBaseUrl" class="input-text" type="text" required placeholder="http://localhost:11434/v1" />
+        </div>
+        <div class="form-group">
+          <label for="setModel">LLM_MODEL（模型名称）</label>
+          <input id="setModel" class="input-text" type="text" required placeholder="qwen2.5:7b / deepseek-chat / gpt-4o-mini" />
+        </div>
+        <div class="form-group">
+          <label for="setApiKey">LLM_API_KEY（安全脱敏存储，留空则保持原密钥不变）</label>
+          <input id="setApiKey" class="input-text" type="password" autocomplete="off" placeholder="本地 Ollama 可填 ollama 或留空" />
+          <span id="setKeyHint" class="form-hint">当前密钥状态：检测中...</span>
+        </div>
+        <div class="form-group">
+          <label for="setDefaultDepth">默认 Stockfish 分析深度</label>
+          <select id="setDefaultDepth" class="input-select">
+            <option value="12">Depth 12（极速）</option>
+            <option value="14">Depth 14（标准推荐）</option>
+            <option value="16">Depth 16（深度精算）</option>
+            <option value="18">Depth 18（大师慢算）</option>
+          </select>
+        </div>
+
+        <div id="settingsSaveMsg" class="save-msg hidden"></div>
+
+        <div class="modal-footer">
+          <button id="btnCancelSettings" class="secondary-btn" type="button">取消</button>
+          <button class="primary-btn" type="submit">保存并立即生效</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Phase 2：个人高频弱点统计与 AI 体检报告弹窗 -->
+  <div id="weaknessModal" class="modal-wrap hidden" role="dialog" aria-modal="true">
+    <div class="modal-box modal-box-wide">
+      <div class="modal-header">
+        <h3>个人高频弱点统计与 AI 训练体检</h3>
+        <button id="btnCloseWeakness" class="icon-close-btn" type="button">✕</button>
+      </div>
+
+      <div id="weaknessStatsContent" class="weakness-content">
+        <div class="empty-placeholder">正在汇总历史对局数据...</div>
+      </div>
+
+      <div class="weakness-report-section">
+        <div class="report-action-bar">
+          <button id="btnGenerateWeaknessReport" class="primary-btn" type="button">
+            生成《近期高频弱点诊断与训练建议》
+          </button>
+          <span id="weaknessReportLoading" class="coach-loading hidden">
+            <span class="spinner"></span>
+            <span>AI 训练师正在归纳你的历史错招共性...</span>
+          </span>
+        </div>
+        <div id="weaknessReportOutput" class="weakness-report-box hidden"></div>
+      </div>
+    </div>
+  </div>
+
+  <dialog id="tactics" aria-labelledby="tacticsTitle">
+    <header><h2 id="tacticsTitle">个人数据中心</h2>
+      <select id="tPlayer" class="input-select" aria-label="统计棋手"></select>
+      <select id="tSide" class="input-select" aria-label="执棋方"><option value="all">不分执色</option><option value="white">我执白</option><option value="black">我执黑</option></select>
+      <select id="tLimit" class="input-select" aria-label="复盘范围"><option value="10">近 10 局</option><option value="20" selected>近 20 局</option><option value="50">近 50 局</option><option value="100">近 100 局</option></select>
+      <button id="tClose" class="nav-tool-btn" aria-label="关闭统计">✕</button>
+    </header>
+    <details id="batchBox">
+      <summary>批量拉取并自动复盘 <span id="batchBadge">Chess.com</span></summary>
+      <form id="batchForm">
+        <input id="batchUser" class="input-text" aria-label="批量拉取用户名" placeholder="Chess.com 用户名" required maxlength="64">
+        <select id="batchCount" class="input-select" aria-label="拉取局数">
+          <option value="5">最近 5 局</option><option value="10" selected>最近 10 局</option>
+          <option value="20">最近 20 局</option><option value="50">最近 50 局</option><option value="100">最近 100 局</option>
+        </select>
+        <select id="batchDepth" class="input-select" aria-label="批量分析深度">
+          <option value="12">12 · 快速</option><option value="14" selected>14 · 标准</option>
+          <option value="16">16 · 深入</option><option value="18">18 · 精算</option>
+        </select>
+        <button id="batchStart" class="primary-btn">开始批量复盘</button>
+        <button id="batchStop" class="nav-tool-btn" type="button" hidden>停止任务</button>
+      </form>
+      <p>仅分析所选范围内未复盘的标准对局，每局完成即保存。可关闭面板或刷新网页，请保持本地服务运行。</p>
+      <progress id="batchProgress" hidden></progress>
+      <div id="batchStatus" role="status"></div>
+      <div id="batchErrors"></div>
+    </details>
+    <nav id="tNav" aria-label="统计页面">
+        <button>对局总览</button><button>开局与阶段</button><button>战术统计</button><button>训练进度</button>
+      </nav>
+      <section id="tPage"></section>
+      <div id="tBody" hidden></div>
+  </dialog>
+
+  <dialog id="training" aria-labelledby="trainingTitle">
+    <header>
+      <h2 id="trainingTitle">错题训练</h2>
+      <button id="markUnsolved" class="ctrl-btn hidden">标为待练</button>
+      <button id="exitTraining" class="nav-tool-btn" aria-label="关闭训练">×</button>
+    </header>
+    <div id="trainingFilters">
+      <select id="trainingLevel" class="input-select" aria-label="错题类型">
+        <option value="major">败着、失误、错失</option>
+        <option value="Blunder">仅败着</option>
+        <option value="all">包括欠妥</option>
+      </select>
+      <label><input type="checkbox" id="unsolved"> 仅未答对</label>
+    </div>
+    <p id="trainingProgress"></p>
+    <div id="trainingTask" class="hidden">
+      <p id="trainingContext"></p>
+      <div class="board-outer"><div class="chessboard" id="trainingBoard"></div></div>
+      <p id="trainingFeedback" role="status"></p>
+      <div id="promotion" class="hidden">
+        升变为
+        <button class="ctrl-btn" data-promote="q">后</button>
+        <button class="ctrl-btn" data-promote="r">车</button>
+        <button class="ctrl-btn" data-promote="b">象</button>
+        <button class="ctrl-btn" data-promote="n">马</button>
+      </div>
+      <footer>
+        <button id="retryPuzzle" class="secondary-btn">再试一次</button>
+        <button id="getHint" class="secondary-btn">提示</button>
+        <button id="showSolution" class="secondary-btn">看答案</button>
+        <button id="nextPuzzle" class="primary-btn">下一题</button>
+      </footer>
+    </div>
+  </dialog>
+  <script src="/static/studio.js?v=4"></script>
+  <script src="/static/tactics.js?v=batch1"></script>
+  <script src="/static/app.js?v=tactics1"></script>
+</body>
+</html>

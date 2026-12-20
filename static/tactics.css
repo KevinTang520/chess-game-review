@@ -1,0 +1,57 @@
+#tactics {
+  margin:auto; width:min(810px,94vw); max-height:91vh; padding:0 23px 20px;
+  background:var(--bg-panel); color:var(--text-primary); border:1px solid var(--border-subtle);
+  border-radius:16px; box-shadow:0 22px 70px #0009; font-size:14px;
+}
+#tactics::backdrop {background:#090812b8}
+#tactics header,.tBar {display:flex; gap:10px; align-items:center; justify-content:space-between; flex-wrap:wrap}
+#tactics header {position:sticky; top:0; background:var(--bg-panel); padding:18px 0; z-index:2}
+#tactics h2 {font-size:21px; margin-right:auto}
+#tactics select {width:auto; max-width:190px; padding:7px 9px; font-size:14px}
+#tBody {min-height:90px}
+#tBody button:not(.primary-btn) {background:transparent; border:0; color:inherit; cursor:pointer; font:inherit}
+#tBody .tBar div {border-radius:8px; background:#17161b; padding:4px}
+#tBody .tBar button:not(.primary-btn) {padding:7px 15px; border-radius:6px}
+#tBody button[aria-pressed=true] {background:#644985; color:white}
+#tBody button:hover {filter:brightness(1.25)}
+#tBody span,#tResults p {font-size:12px; color:#bfbac8; line-height:1.65}
+.tPanel {padding:14px 17px 9px; border-radius:12px; background:linear-gradient(130deg,#302a3d,#1c1c23); margin:12px 0}
+.tPanel strong {font-size:25px; color:var(--tone)}
+.tPanel svg {display:block; width:100%; color:var(--tone); margin-top:5px}
+#tResults table {width:100%; border-collapse:collapse; text-align:right; font-variant-numeric:tabular-nums; margin-bottom:10px}
+#tResults :is(th,td) {padding:7px 12px}
+#tResults :is(th,td):first-child {text-align:left}
+#tResults th {background:#1b191f; color:#cbc2da; font-size:13px}
+#tResults tr {border-bottom:1px solid #ffffff0e}
+#tResults td:nth-child(3) {width:36%;color:var(--tone)}
+#tResults i {float:left; background:var(--tone); height:5px; border-radius:5px; margin-top:8px}
+#tBody td button {color:#ddc4ff; margin-right:10px}
+#tBody td button:hover {text-decoration:underline}
+#tResults {margin-bottom:15px}
+#tReport:not(:empty) {white-space:pre-wrap; line-height:1.75; background:#1e1b24; padding:14px; margin-top:12px; border-radius:10px}
+#tactics {width:min(880px,94vw); --tone:#bea1ff}
+#tNav {display:flex; border-bottom:1px solid var(--border-subtle); margin-bottom:16px}
+#tNav button,#tPage button {background:none;border:none;color:#c7bed7;cursor:pointer;padding:9px 16px;font-weight:600}
+#tNav button[aria-pressed=true] {color:#dac7ff;border-bottom:3px solid var(--tone)}
+#tPage button {color:#d6bcff;padding:4px}
+#tPage button:hover,#tNav button:hover {color:white}
+.tMetrics {display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.tMetrics div {border-radius:12px;background:#302b3e;padding:13px 17px;color:#ccc2d8}
+.tMetrics strong {display:block;font-size:24px;color:#f8f5ff;margin-top:4px}
+#tPage h3 {font-size:15px;margin:20px 0 8px}
+#tPage table {width:100%;border-collapse:collapse;text-align:right;font-variant-numeric:tabular-nums}
+#tPage td {padding:8px 10px;border-bottom:1px solid #ffffff10;white-space:nowrap}
+#tPage td:first-child {text-align:left;white-space:normal;overflow-wrap:anywhere}
+#tPage thead {background:#191722;color:#c6bfd3;font-size:13px}
+#tPage progress {width:100%;accent-color:var(--tone);margin:8px 0}
+#tPage span {color:#c6bfd3;font-size:12px}
+#batchBox {background:#2c273b;border:1px solid #463b5e;border-radius:10px;padding:11px 15px;margin-bottom:10px}
+#batchBox summary {cursor:pointer;font-weight:600;color:#e4d6ff}
+#batchBadge {float:right;color:#c7b2f8;font-size:13px;font-weight:500}
+#batchForm {display:flex;flex-wrap:wrap;gap:9px;margin:12px 0 8px}
+#batchUser {flex:1;min-width:140px;width:160px}
+#batchBox [hidden] {display:none}
+#batchBox p {font-size:12px;color:var(--text-secondary);line-height:1.6}
+#batchProgress {width:100%;accent-color:#bda5ff;margin-top:8px}
+#batchStatus:not(:empty) {margin-top:8px;color:#b2e8da;font-size:13px}
+#batchErrors {white-space:pre-wrap;color:#ffb893;max-height:95px;overflow:auto;font-size:13px}
