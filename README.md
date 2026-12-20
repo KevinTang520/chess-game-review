@@ -1,5 +1,7 @@
 # ♟ 国际象棋 AI Game Review 本地复盘工具
 
+**简体中文** · [繁體中文](README.zh-TW.md) · [English](README.en.md)
+
 参考 **Chess.com Game Review** 交互体验构建的完整本地国际象棋复盘工作台。采用 **Python FastAPI + 原生 Stockfish (UCI) + SQLite 本地数据沉淀 + 防幻觉中文 AI 教练 + 零构建链现代暗色前端（离线矢量 SVG 棋子）**。
 
 ---
